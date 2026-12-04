@@ -10,7 +10,13 @@ import {
   ActivityIcon 
 } from '../icons/Icons';
 
-export default function Hero({ onSignUpClick }) {
+export default function Hero({ onSignUpClick, user }) {
+  const ctaLabel = !user
+    ? 'Get Started & Sign In'
+    : user.onboardingCompleted
+      ? 'Go to Dashboard'
+      : 'Complete Role Setup';
+
   return (
     <section className="hero-section">
       <div className="container hero-container">
@@ -36,7 +42,7 @@ export default function Hero({ onSignUpClick }) {
               className="btn btn-primary btn-lg"
               onClick={onSignUpClick}
             >
-              <span>Get Started & Sign Up</span>
+              <span>{ctaLabel}</span>
               <ArrowRightIcon size={20} />
             </button>
             <a href="#how-it-works" className="btn btn-secondary btn-lg">

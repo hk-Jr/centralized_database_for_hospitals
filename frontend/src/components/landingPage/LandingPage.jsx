@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import Navbar from './Navbar';
 import Hero from './Hero';
 import AboutSection from './AboutSection';
@@ -10,26 +10,32 @@ import Footer from './Footer';
 import SignUpModal from './SignUpModal';
 import './LandingPage.css';
 
-export default function LandingPage() {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const handleOpenSignUp = () => {
-    setIsModalOpen(true);
-  };
-
-  const handleCloseSignUp = () => {
-    setIsModalOpen(false);
-  };
-
+export default function LandingPage({
+  user,
+  isModalOpen,
+  authNotice,
+  onOpenModal,
+  onPrimaryAction,
+  onCloseModal,
+  onClearNotice,
+  onAuthSuccess,
+  onSignOut,
+  onGoToDashboard,
+}) {
   return (
     <div className="landing-page">
       {/* Top Navigation */}
-      <Navbar onSignUpClick={handleOpenSignUp} />
+      <Navbar
+        onSignUpClick={onOpenModal}
+        onGoToDashboard={onGoToDashboard}
+        user={user}
+        onSignOut={onSignOut}
+      />
 
       {/* Main Landing Page Content */}
       <main id="main-content" className="landing-main-content">
         {/* 1. Hero Section */}
-        <Hero onSignUpClick={handleOpenSignUp} />
+        <Hero onSignUpClick={onPrimaryAction} user={user} />
 
         {/* 2. About the Project */}
         <AboutSection />
@@ -44,15 +50,26 @@ export default function LandingPage() {
         <SecuritySection />
 
         {/* 6. Call to Action */}
-        <CtaSection onSignUpClick={handleOpenSignUp} />
+        <CtaSection onSignUpClick={onPrimaryAction} user={user} />
       </main>
 
       {/* Footer */}
       <Footer />
 
-      {/* Visually functional Sign Up Notice Modal */}
-      <SignUpModal isOpen={isModalOpen} onClose={handleCloseSignUp} />
+      {/* Google Authentication & Role Onboarding Modal */}
+      <SignUpModal
+        isOpen={isModalOpen}
+        onClose={onCloseModal}
+        user={user}
+        authNotice={authNotice}
+        onClearNotice={onClearNotice}
+        onAuthSuccess={onAuthSuccess}
+        onSignOut={onSignOut}
+        onGoToDashboard={() => {
+          onCloseModal();
+          onGoToDashboard();
+        }}
+      />
     </div>
   );
 }
-

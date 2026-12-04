@@ -1,7 +1,12 @@
 import React from 'react';
 import { ShieldCheckIcon, ArrowRightIcon, DatabaseIcon } from '../icons/Icons';
 
-export default function CtaSection({ onSignUpClick }) {
+export default function CtaSection({ onSignUpClick, user }) {
+  const ctaLabel = !user
+    ? 'Sign In with Google / Get Started'
+    : user.onboardingCompleted
+      ? 'Open Dashboard'
+      : 'Complete Role Setup';
   return (
     <section className="section section-cta">
       <div className="container">
@@ -29,7 +34,7 @@ export default function CtaSection({ onSignUpClick }) {
                 className="btn btn-primary btn-lg"
                 onClick={onSignUpClick}
               >
-                <span>Request Early Access / Sign Up</span>
+                <span>{ctaLabel}</span>
                 <ArrowRightIcon size={20} />
               </button>
             </div>
