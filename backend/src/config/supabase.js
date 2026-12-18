@@ -37,7 +37,7 @@ export function getSupabaseClient() {
 }
 
 /**
- * Verifies live Supabase connectivity and checks whether the auth schema exists.
+ * Verifies live Supabase connectivity and checks whether the centralized schema exists.
  */
 export async function checkSupabaseConnection() {
   if (
@@ -60,8 +60,11 @@ export async function checkSupabaseConnection() {
       'doctors',
       'patients',
       'auth_audit_logs',
+      'doctor_schedules',
       'appointments',
       'medical_records',
+      'referrals',
+      'patient_reports',
     ];
     const missingTables = [];
 
@@ -90,7 +93,7 @@ export async function checkSupabaseConnection() {
         connected: true,
         schemaReady: false,
         missingTables,
-        message: `Connected to Supabase, but missing table(s): ${missingTables.join(', ')}. Execute backend/supabase/phase3_appointments.sql (or schema.sql) in Supabase SQL Editor.`,
+        message: `Connected to Supabase, but missing table(s): ${missingTables.join(', ')}. Execute backend/supabase/phase4_centralized_rearch.sql (or schema.sql) in Supabase SQL Editor.`,
       };
     }
 
@@ -98,7 +101,7 @@ export async function checkSupabaseConnection() {
       configured: true,
       connected: true,
       schemaReady: true,
-      message: 'Connected to Supabase PostgreSQL and all auth tables are ready.',
+      message: 'Connected to Supabase PostgreSQL and all centralized hospital tables are ready.',
     };
   } catch (err) {
     return {

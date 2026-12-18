@@ -1,129 +1,207 @@
-import React, { useState, useEffect } from 'react';
-import { DatabaseIcon, MenuIcon, CloseIcon, ShieldCheckIcon, LogOutIcon } from '../icons/Icons';
+import React, { useEffect, useState } from 'react';
+import {
+  CloseIcon,
+  DatabaseIcon,
+  HospitalIcon,
+  LockIcon,
+  LogOutIcon,
+  MenuIcon,
+  PatientIcon,
+  ShieldCheckIcon,
+  StethoscopeIcon,
+} from '../icons/Icons';
+import UserAvatar from '../icons/UserAvatar';
 
 const ROLE_LABELS = {
   patient: 'Patient',
   doctor: 'Doctor',
-  hospital: 'Hospital Admin',
 };
+
+const NAV_PILLS = [
+  { id: 'overview', label: 'Home', icon: DatabaseIcon },
+  { id: 'how-it-works', label: 'Workflow', icon: StethoscopeIcon },
+  { id: 'about', label: 'Platform', icon: HospitalIcon },
+  { id: 'objectives', label: 'Architecture', icon: PatientIcon },
+  { id: 'security', label: 'Security', icon: LockIcon },
+];
 
 export default function Navbar({ onSignUpClick, onGoToDashboard, user, onSignOut }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activePill, setActivePill] = useState('overview');
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 20) {
-        setScrolled(true);
-      } else {
-        setScrolled(false);
-      }
+      setScrolled(window.scrollY > 30);
     };
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   const closeMenu = () => setMobileMenuOpen(false);
+  const roleLabel = user?.role ? ROLE_LABELS[user.role] || user.role : 'Setup';
 
-  const userInitial = (user?.fullName || user?.email || 'U').charAt(0).toUpperCase();
-  const roleLabel = user?.role ? ROLE_LABELS[user.role] || user.role : 'Finish Setup';
+  const handlePillClick = (id) => {
+    setActivePill(id);
+    if (id === 'overview') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const target = document.getElementById(id);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const handleOpenCentralAdmin = (e) => {
+    if (e) e.preventDefault();
+    closeMenu();
+    if (window.location.pathname !== '/admin') {
+      window.history.pushState({}, '', '/admin');
+    }
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
 
   return (
-    <header className={`navbar-header ${scrolled ? 'navbar-scrolled' : ''}`}>
-      <div className="container navbar-container">
-        {/* Brand / Logo */}
-        <a href="#root" className="navbar-brand">
-          <div className="brand-logo-wrapper">
-            <DatabaseIcon size={24} className="brand-icon" />
-            <div className="brand-pulse-dot"></div>
-          </div>
-          <div className="brand-text">
-            <span className="brand-title">MedCentral<span className="brand-accent">DBMS</span></span>
-            <span className="brand-tagline">Centralized Hospital Database</span>
-          </div>
+    <header className={`fld-nav-wrap ${scrolled ? 'fld-nav-scrolled' : ''}`}>
+      <div className="fld-nav-inner">
+        {/* Left Wordmark */}
+        <a
+          href="#overview"
+          className="fld-logo"
+          onClick={(e) => {
+            e.preventDefault();
+            handlePillClick('overview');
+          }}
+        >
+          <span className="fld-logo-tile" aria-hidden="true">
+            <DatabaseIcon size={15} />
+          </span>
+          <span className="fld-logo-wm">
+            <strong>MedCentral</strong>
+            <span>.dbms</span>
+          </span>
         </a>
 
-        {/* Desktop Navigation */}
-        <nav className="desktop-nav" aria-label="Main Navigation">
-          <ul className="nav-links">
-            <li><a href="#about">About</a></li>
-            <li><a href="#objectives">Objectives</a></li>
-            <li><a href="#how-it-works">How It Works</a></li>
-            <li><a href="#security">Security & Privacy</a></li>
-          </ul>
+        {/* Center Floating White Pill */}
+        <nav className="fld-pill-nav" aria-label="Section navigation">
+          {NAV_PILLS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activePill === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`fld-pill-btn ${isActive ? 'is-on' : ''}`}
+                onClick={() => handlePillClick(item.id)}
+                title={item.label}
+                aria-label={item.label}
+              >
+                <Icon size={16} />
+                <span className="fld-pill-label">{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Header Actions */}
-        <div className="navbar-actions">
+        {/* Right Action */}
+        <div className="fld-nav-actions">
+          <a
+            href="/admin"
+            className="fld-wl-btn"
+            onClick={handleOpenCentralAdmin}
+            title="Open Centralized Admin Console"
+          >
+            <LockIcon size={14} />
+            <span>Central Admin</span>
+          </a>
+
           {user ? (
-            <div className="navbar-user-group">
+            <div className="fld-user-actions">
               <button
                 type="button"
-                className="navbar-user-pill"
+                className="fld-user-pill"
                 onClick={user.onboardingCompleted ? onGoToDashboard : onSignUpClick}
-                title={user.onboardingCompleted ? 'Open Dashboard' : 'Complete role setup'}
               >
-                {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt={user.fullName} className="navbar-user-avatar" />
-                ) : (
-                  <span className="navbar-user-fallback">{userInitial}</span>
+                {user && (
+                  <UserAvatar
+                    src={user.avatarUrl}
+                    name={user.fullName}
+                    email={user.email}
+                    imgClassName="fld-user-avatar"
+                    fallbackClassName="fld-user-fallback"
+                  />
                 )}
-                <span className="navbar-user-name">{user.fullName || user.email}</span>
-                <span className="navbar-user-role">
-                  {user.onboardingCompleted ? `Dashboard (${roleLabel})` : roleLabel}
+                <span className="fld-user-name">{user.fullName || user.email}</span>
+                <span className="fld-user-role">
+                  {user.onboardingCompleted ? `Dashboard · ${roleLabel}` : roleLabel}
                 </span>
               </button>
               <button
                 type="button"
-                className="btn btn-secondary nav-logout-btn"
+                className="fld-icon-square-btn"
                 onClick={onSignOut}
                 aria-label="Sign out"
+                title="Sign Out"
               >
                 <LogOutIcon size={16} />
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              className="btn btn-primary nav-signup-btn"
-              onClick={onSignUpClick}
-            >
-              <span>Sign In / Sign Up</span>
-              <ShieldCheckIcon size={16} />
+            <button type="button" className="fld-wl-btn" onClick={onSignUpClick}>
+              <span>Get started</span>
+              <ShieldCheckIcon size={14} />
             </button>
           )}
 
-          {/* Mobile Menu Toggle */}
           <button
             type="button"
-            className="mobile-toggle-btn"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            className="fld-mobile-toggle"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? <CloseIcon size={24} /> : <MenuIcon size={24} />}
+            {mobileMenuOpen ? <CloseIcon size={20} /> : <MenuIcon size={20} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer Navigation */}
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="mobile-menu-backdrop" onClick={closeMenu}>
           <div className="mobile-menu-panel" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-menu-header">
-              <div className="brand-text">
-                <span className="brand-title">MedCentral<span className="brand-accent">DBMS</span></span>
-              </div>
-              <button className="mobile-close-btn" onClick={closeMenu} aria-label="Close menu">
+              <span className="fld-logo-wm">
+                <strong>MedCentral</strong>
+                <span>.dbms</span>
+              </span>
+              <button type="button" className="mobile-close-btn" onClick={closeMenu} aria-label="Close menu">
                 <CloseIcon size={20} />
               </button>
             </div>
+
             <ul className="mobile-nav-links">
-              <li><a href="#about" onClick={closeMenu}>About Project</a></li>
-              <li><a href="#objectives" onClick={closeMenu}>Key Objectives</a></li>
-              <li><a href="#how-it-works" onClick={closeMenu}>How Platform Works</a></li>
-              <li><a href="#security" onClick={closeMenu}>Security & Privacy</a></li>
+              {NAV_PILLS.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={`#${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      closeMenu();
+                      handlePillClick(item.id);
+                    }}
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <a href="/admin" onClick={handleOpenCentralAdmin}>
+                  Central Admin
+                </a>
+              </li>
             </ul>
+
             <div className="mobile-menu-footer">
               {user ? (
                 <div className="mobile-auth-actions">
@@ -132,11 +210,8 @@ export default function Navbar({ onSignUpClick, onGoToDashboard, user, onSignOut
                     className="btn btn-primary mobile-signup-btn"
                     onClick={() => {
                       closeMenu();
-                      if (user.onboardingCompleted) {
-                        onGoToDashboard();
-                      } else {
-                        onSignUpClick();
-                      }
+                      if (user.onboardingCompleted) onGoToDashboard();
+                      else onSignUpClick();
                     }}
                   >
                     {user.onboardingCompleted ? 'Open Dashboard' : 'Complete Role Setup'}

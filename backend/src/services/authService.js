@@ -3,7 +3,7 @@ import { env } from '../config/env.js';
 import { getSupabaseClient } from '../config/supabase.js';
 import { AppError } from '../utils/AppError.js';
 
-export const VALID_ROLES = ['patient', 'doctor', 'hospital'];
+export const VALID_ROLES = ['patient', 'doctor'];
 
 const ROLE_CONFIG = {
   patient: {
@@ -41,29 +41,6 @@ const ROLE_CONFIG = {
         affiliated_hospital_name: payload.affiliatedHospitalName
           ? String(payload.affiliatedHospitalName).trim()
           : null,
-        verification_status: 'pending',
-      };
-    },
-  },
-  hospital: {
-    table: 'hospitals',
-    ownerColumn: 'admin_user_id',
-    buildProfile(payload) {
-      const hospitalName = (payload.hospitalName || '').trim();
-      const registrationNumber = (payload.registrationNumber || '').trim();
-      if (!hospitalName || !registrationNumber) {
-        throw new AppError(
-          'Hospital name and registration number are required for hospital onboarding.',
-          400,
-          'VALIDATION_ERROR'
-        );
-      }
-
-      return {
-        hospital_name: hospitalName,
-        registration_number: registrationNumber,
-        address: payload.address ? String(payload.address).trim() : null,
-        contact_phone: payload.contactPhone ? String(payload.contactPhone).trim() : null,
         verification_status: 'pending',
       };
     },
@@ -226,6 +203,18 @@ export async function upsertGoogleUser({
       );
     }
 
+    const canOverrideRole =
+      (!existingUser.onboarding_completed || !VALID_ROLES.includes(existingUser.role)) &&
+      VALID_ROLES.includes(requestedRole);
+    const nextRole = canOverrideRole
+      ? requestedRole
+      : VALID_ROLES.includes(existingUser.role)
+        ? existingUser.role
+        : null;
+    const nextOnboardingCompleted = VALID_ROLES.includes(nextRole)
+      ? existingUser.onboarding_completed
+      : false;
+
     const { data: updatedUser, error: updateErr } = await supabase
       .from('users')
       .update({
@@ -233,6 +222,8 @@ export async function upsertGoogleUser({
         full_name: fullName,
         avatar_url: avatarUrl,
         email_verified: emailVerified,
+        role: nextRole,
+        onboarding_completed: nextOnboardingCompleted,
         last_login_at: nowIso,
       })
       .eq('id', existingUser.id)
@@ -330,7 +321,11 @@ export async function completeUserOnboarding(userId, payload, reqMeta = {}) {
     throw new AppError('User account not found.', 404, 'USER_NOT_FOUND');
   }
 
-  if (existingUser.onboarding_completed && existingUser.role && existingUser.role !== role) {
+  if (
+    existingUser.onboarding_completed &&
+    VALID_ROLES.includes(existingUser.role) &&
+    existingUser.role !== role
+  ) {
     throw new AppError(
       `Account onboarding is already completed under the "${existingUser.role}" role.`,
       409,
@@ -381,9 +376,169 @@ export async function listPublicHospitals() {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
     .from('hospitals')
-    .select('id, hospital_name, verification_status')
+    .select('id, hospital_name, address, contact_phone, verification_status')
     .order('hospital_name', { ascending: true });
 
   throwIfDatabaseError(error, 'Failed to load hospital directory.');
   return data || [];
+}
+
+function isSeededDemoUser(user) {
+  if (!user) return false;
+  const googleId = String(user.google_id || '').trim();
+  const email = String(user.email || '').trim().toLowerCase();
+  return googleId.startsWith('demo-google-') || email.endsWith('@medcentral.demo');
+}
+
+/**
+ * Lists seeded demo Patient and Doctor accounts when Test Case demo login is enabled.
+ */
+export async function listDemoAccounts() {
+  if (!env.allowDemoLogin) {
+    return [];
+  }
+
+  const supabase = getSupabaseClient();
+  const { data: users, error } = await supabase
+    .from('users')
+    .select('id, google_id, email, full_name, avatar_url, role, onboarding_completed, account_status')
+    .eq('onboarding_completed', true)
+    .in('role', VALID_ROLES)
+    .or('google_id.like.demo-google-%,email.ilike.%@medcentral.demo')
+    .order('role', { ascending: true })
+    .order('full_name', { ascending: true });
+
+  throwIfDatabaseError(error, 'Failed to load seeded demo accounts.');
+
+  const demoUsers = (users || []).filter(
+    (u) => u.account_status !== 'suspended' && isSeededDemoUser(u)
+  );
+  if (demoUsers.length === 0) {
+    return [];
+  }
+
+  const doctorUserIds = demoUsers.filter((u) => u.role === 'doctor').map((u) => u.id);
+  const patientUserIds = demoUsers.filter((u) => u.role === 'patient').map((u) => u.id);
+
+  const [doctorsRes, patientsRes] = await Promise.all([
+    doctorUserIds.length > 0
+      ? supabase
+          .from('doctors')
+          .select('user_id, specialization, affiliated_hospital_name, hospital:hospitals(hospital_name)')
+          .in('user_id', doctorUserIds)
+      : Promise.resolve({ data: [], error: null }),
+    patientUserIds.length > 0
+      ? supabase
+          .from('patients')
+          .select('user_id, blood_group')
+          .in('user_id', patientUserIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  throwIfDatabaseError(doctorsRes.error, 'Failed to load demo doctor details.');
+  throwIfDatabaseError(patientsRes.error, 'Failed to load demo patient details.');
+
+  const doctorByUserId = new Map((doctorsRes.data || []).map((d) => [d.user_id, d]));
+  const patientByUserId = new Map((patientsRes.data || []).map((p) => [p.user_id, p]));
+
+  return demoUsers.map((u) => {
+    let subtitle = '';
+    if (u.role === 'doctor') {
+      const doc = doctorByUserId.get(u.id);
+      const hospName = doc?.hospital?.hospital_name || doc?.affiliated_hospital_name || '';
+      subtitle = [doc?.specialization, hospName].filter(Boolean).join(' · ') || 'Seeded Doctor';
+    } else {
+      const pat = patientByUserId.get(u.id);
+      subtitle = pat?.blood_group ? `Blood Group ${pat.blood_group}` : 'Seeded Patient';
+    }
+
+    return {
+      id: u.id,
+      fullName: u.full_name,
+      email: u.email,
+      avatarUrl: u.avatar_url || null,
+      role: u.role,
+      subtitle,
+    };
+  });
+}
+
+/**
+ * Signs in directly as a seeded demo Patient or Doctor account when Test Case mode is enabled.
+ * Strictly rejects non-demo real user accounts so Google OAuth remains required for real users.
+ */
+export async function loginWithDemoAccount({ email } = {}, reqMeta = {}) {
+  if (!env.allowDemoLogin) {
+    throw new AppError('Test case demo login is disabled.', 403, 'DEMO_LOGIN_DISABLED');
+  }
+
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  if (!normalizedEmail) {
+    throw new AppError('Please enter a seeded @medcentral.demo email address.', 400, 'VALIDATION_ERROR');
+  }
+
+  const supabase = getSupabaseClient();
+  const { data: user, error: findErr } = await supabase
+    .from('users')
+    .select('*')
+    .eq('email', normalizedEmail)
+    .maybeSingle();
+
+  throwIfDatabaseError(findErr, 'Failed to query seeded test account.');
+
+  if (!user) {
+    throw new AppError(
+      'No seeded test account found for this email. Ensure seed_centralized_demo.sql has been executed.',
+      404,
+      'DEMO_ACCOUNT_NOT_FOUND'
+    );
+  }
+
+  if (!isSeededDemoUser(user)) {
+    throw new AppError(
+      'Test Case login is restricted to seeded @medcentral.demo test accounts. Use Google OAuth for real accounts.',
+      403,
+      'DEMO_ONLY_ACCOUNT'
+    );
+  }
+
+  if (user.account_status === 'suspended') {
+    throw new AppError(
+      'This account has been suspended. Contact a system administrator.',
+      403,
+      'ACCOUNT_SUSPENDED'
+    );
+  }
+
+  if (!VALID_ROLES.includes(user.role) || !user.onboarding_completed) {
+    throw new AppError(
+      'Seeded test account does not have a completed Patient or Doctor profile.',
+      400,
+      'VALIDATION_ERROR'
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: updatedUser, error: updateErr } = await supabase
+    .from('users')
+    .update({ last_login_at: nowIso })
+    .eq('id', user.id)
+    .select('*')
+    .single();
+
+  throwIfDatabaseError(updateErr, 'Failed to update demo login timestamp.');
+
+  await recordAuditEvent(supabase, {
+    userId: updatedUser.id,
+    eventType: 'demo_test_login',
+    reqMeta,
+    metadata: {
+      email: updatedUser.email,
+      role: updatedUser.role,
+      testCaseMode: true,
+    },
+  });
+
+  const profile = await fetchRoleProfile(supabase, updatedUser);
+  return formatUserResponse(updatedUser, profile);
 }

@@ -1,118 +1,100 @@
 import React from 'react';
-import { 
-  AlertCircleIcon, 
-  CheckCircleIcon, 
-  DatabaseIcon, 
-  NetworkIcon, 
-  FileTextIcon 
+import {
+  AlertCircleIcon,
+  CheckCircleIcon,
+  DatabaseIcon,
+  FileTextIcon,
+  NetworkIcon,
 } from '../icons/Icons';
 
 export default function AboutSection() {
   return (
-    <section id="about" className="section section-about">
+    <section id="about" className="section section-editorial">
       <div className="container">
-        {/* Section Header */}
         <div className="section-header text-center">
-          <span className="section-eyebrow">Project Background & Rationale</span>
+          <span className="section-eyebrow">Project Rationale</span>
           <h2 className="section-title">
-            Transforming Fragmented Records into a <br />
-            <span className="gradient-text">Unified Healthcare Foundation</span>
+            Transforming fragmented hospital records into one calm source of truth
           </h2>
           <p className="section-subtitle">
-            Modern healthcare relies on immediate, accurate medical insights. Yet, the majority of healthcare records remain trapped inside isolated systems, causing delays, diagnostic risks, and lost patient histories.
+            Medical histories are often trapped inside isolated hospital databases, causing redundant lab work and clinical blindspots. MedCentral DBMS connects institutions while keeping strict patient authorization gates.
           </p>
         </div>
 
-        {/* Comparison: The Problem vs The Centralized Solution */}
         <div className="about-comparison-grid">
-          {/* Card 1: The Fragmented Reality */}
-          <div className="comparison-card problem-card">
-            <div className="card-badge badge-warning">
-              <AlertCircleIcon size={16} />
-              <span>Current Healthcare Challenges</span>
+          <div className="editorial-card editorial-card-warn">
+            <div className="editorial-card-badge badge-crimson">
+              <AlertCircleIcon size={15} />
+              <span>Fragmented Reality</span>
             </div>
-            <h3 className="comparison-title">The Fragmented Record Crisis</h3>
-            <p className="comparison-description">
-              When patients visit multiple clinics or transfer between hospitals, their vital medical histories are rarely synchronized.
+            <h3 className="editorial-card-title font-serif-display">Isolated Data Silos</h3>
+            <p className="editorial-card-desc">
+              When patients switch clinics or visit specialists, vital medical context rarely travels with them.
             </p>
-            <ul className="comparison-list">
+            <ul className="editorial-list">
               <li>
-                <strong>Data Silos & Isolation:</strong> Each hospital maintains closed databases that cannot exchange vital patient history.
+                <strong>Closed Local Databases:</strong> Hospitals cannot share verified treatment history securely.
               </li>
               <li>
-                <strong>Redundant & Duplicate Tests:</strong> Patients undergo repeated, costly diagnostic procedures due to missing historical records.
+                <strong>Repeated Diagnostics:</strong> Patients undergo redundant blood work and imaging scans.
               </li>
               <li>
-                <strong>Administrative Bottlenecks:</strong> Manual paper records or disjointed software create immense delays in emergency situations.
-              </li>
-              <li>
-                <strong>Clinical Blindspots:</strong> Treating doctors frequently operate without knowledge of prior drug allergies, chronic conditions, or previous treatments.
+                <strong>Clinical Blindspots:</strong> Doctors treat without visibility into drug allergies or past diagnoses.
               </li>
             </ul>
           </div>
 
-          {/* Card 2: The Centralized Solution */}
-          <div className="comparison-card solution-card">
-            <div className="card-badge badge-success">
-              <CheckCircleIcon size={16} />
-              <span>The MedCentral Approach</span>
+          <div className="editorial-card editorial-card-olive">
+            <div className="editorial-card-badge badge-olive">
+              <CheckCircleIcon size={15} />
+              <span>MedCentral Approach</span>
             </div>
-            <h3 className="comparison-title">The Centralized Management Solution</h3>
-            <p className="comparison-description">
-              Our Centralized Database Management System establishes a single, definitive source of truth across healthcare institutions.
+            <h3 className="editorial-card-title font-serif-display">Unified Clinical Repository</h3>
+            <p className="editorial-card-desc">
+              Relational Supabase tables bridge patients, doctors, hospitals, appointments, and treatment records.
             </p>
-            <ul className="comparison-list">
+            <ul className="editorial-list">
               <li>
-                <strong>Consolidated Medical History:</strong> A lifelong, unified health profile accessible instantly upon verified medical authorization.
+                <strong>Cross-Hospital Timelines:</strong> Authorized doctors see every hospital and physician visited.
               </li>
               <li>
-                <strong>Structured Entity Relationships:</strong> Explicit, relational links connecting hospitals, licensed doctors, and patients.
+                <strong>Consent-Driven Access:</strong> Treatment linkage activates only after appointment acceptance.
               </li>
               <li>
-                <strong>Elimination of Data Duplication:</strong> Shared diagnostic logs and prescriptions ensure high clinical data integrity.
-              </li>
-              <li>
-                <strong>Scalable Multi-Hospital Architecture:</strong> A foundational blueprint designed for seamless federation and multi-center hospital integration.
+                <strong>Complete Patient Ownership:</strong> Patients review their own history anytime without clutter.
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Strategic Pillars of Organization */}
         <div className="about-pillars-container">
-          <div className="about-pillar">
-            <div className="pillar-icon">
-              <DatabaseIcon size={24} />
+          <div className="editorial-pillar">
+            <div className="pillar-icon-tile">
+              <DatabaseIcon size={20} />
             </div>
-            <div className="pillar-body">
-              <h4>Structured Data Governance</h4>
-              <p>
-                Enforces standardized healthcare schema rules so clinical notes, lab reports, and medication histories adhere to consistent formats.
-              </p>
+            <div>
+              <h4>Structured Relational Schema</h4>
+              <p>Normalized PostgreSQL tables link users, patients, doctors, hospitals, appointments, and records.</p>
             </div>
           </div>
 
-          <div className="about-pillar">
-            <div className="pillar-icon">
-              <FileTextIcon size={24} />
+          <div className="editorial-pillar">
+            <div className="pillar-icon-tile">
+              <FileTextIcon size={20} />
             </div>
-            <div className="pillar-body">
+            <div>
               <h4>Lifelong Record Continuity</h4>
-              <p>
-                Ensures that a patient's historical treatment records travel with them across institutions without loss of data integrity or clinical detail.
-              </p>
+              <p>Diagnoses, prescriptions, and hospital snapshots remain preserved across every visit.</p>
             </div>
           </div>
 
-          <div className="about-pillar">
-            <div className="pillar-icon">
-              <NetworkIcon size={24} />
+          <div className="editorial-pillar">
+            <div className="pillar-icon-tile">
+              <NetworkIcon size={20} />
             </div>
-            <div className="pillar-body">
-              <h4>Interoperability by Design</h4>
-              <p>
-                Eliminates proprietary vendor lock-in by providing standard integration interfaces for future hospital hospital-tier expansion.
-              </p>
+            <div>
+              <h4>Multi-Facility Interoperability</h4>
+              <p>Built on Express.js REST APIs and Supabase so new clinics onboard in minutes.</p>
             </div>
           </div>
         </div>
@@ -120,4 +102,3 @@ export default function AboutSection() {
     </section>
   );
 }
-

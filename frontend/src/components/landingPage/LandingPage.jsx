@@ -44,7 +44,7 @@ export default function LandingPage({
         <ObjectivesSection />
 
         {/* 4. How the Platform Works */}
-        <HowItWorksSection />
+        <HowItWorksSection onSignUpClick={onPrimaryAction} />
 
         {/* 5. Security & Privacy */}
         <SecuritySection />
@@ -58,6 +58,7 @@ export default function LandingPage({
 
       {/* Google Authentication & Role Onboarding Modal */}
       <SignUpModal
+        key={user?.id || 'guest'}
         isOpen={isModalOpen}
         onClose={onCloseModal}
         user={user}

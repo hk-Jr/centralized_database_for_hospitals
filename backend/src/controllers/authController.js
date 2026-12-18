@@ -6,7 +6,9 @@ import {
   VALID_ROLES,
   completeUserOnboarding,
   getSessionCookieOptions,
+  listDemoAccounts,
   listPublicHospitals,
+  loginWithDemoAccount,
   recordAuditEvent,
   signSessionToken,
   upsertGoogleUser,
@@ -231,6 +233,47 @@ export const getHospitalsDirectory = asyncHandler(async (_req, res) => {
     }
     throw err;
   }
+});
+
+/**
+ * Lists seeded Patient and Doctor demo accounts for Test Case login mode.
+ */
+export const getDemoAccounts = asyncHandler(async (_req, res) => {
+  if (!env.allowDemoLogin) {
+    return res.status(200).json({ ok: true, enabled: false, accounts: [] });
+  }
+
+  try {
+    const accounts = await listDemoAccounts();
+    return res.status(200).json({ ok: true, enabled: true, accounts });
+  } catch (err) {
+    if (err.code === 'SUPABASE_NOT_CONFIGURED' || err.code === 'SCHEMA_NOT_READY') {
+      return res.status(200).json({
+        ok: true,
+        enabled: env.allowDemoLogin,
+        accounts: [],
+        setupPending: true,
+      });
+    }
+    throw err;
+  }
+});
+
+/**
+ * Authenticates directly as a seeded @medcentral.demo test account when Test Case mode is enabled.
+ */
+export const loginDemoAccount = asyncHandler(async (req, res) => {
+  const { email } = req.body || {};
+  const user = await loginWithDemoAccount({ email }, getRequestMeta(req));
+
+  const token = signSessionToken(user);
+  res.cookie(env.cookieName, token, getSessionCookieOptions());
+
+  res.status(200).json({
+    ok: true,
+    user,
+    token,
+  });
 });
 
 /**

@@ -1,87 +1,82 @@
 import React from 'react';
-import { 
-  DatabaseIcon, 
-  ShieldCheckIcon, 
-  StethoscopeIcon, 
-  NetworkIcon, 
-  CheckCircleIcon,
+import {
   ActivityIcon,
-  FileTextIcon
+  DatabaseIcon,
+  FileTextIcon,
+  NetworkIcon,
+  ShieldCheckIcon,
+  StethoscopeIcon,
 } from '../icons/Icons';
 
-export default function ObjectivesSection() {
-  const objectives = [
-    {
-      id: 1,
-      icon: <DatabaseIcon size={26} />,
-      title: "Centralize Hospital Information",
-      description: "Aggregate institutional profiles, departmental registries, and clinical operational data into a singular, highly available data management tier."
-    },
-    {
-      id: 2,
-      icon: <ShieldCheckIcon size={26} />,
-      title: "Secure Patient Record Keeping",
-      description: "Safeguard sensitive electronic health records with rigorous encryption, audit trails, and data sovereignty compliance."
-    },
-    {
-      id: 3,
-      icon: <StethoscopeIcon size={26} />,
-      title: "Doctor-Patient Relational Management",
-      description: "Model explicit, traceable doctor-patient consultation links ensuring clinical access is tied directly to verified treatment assignments."
-    },
-    {
-      id: 4,
-      icon: <ActivityIcon size={26} />,
-      title: "Enhanced Data Accessibility & Speed",
-      description: "Accelerate clinical decision-making by eliminating record retrieval lag, ensuring treating doctors receive vital histories within seconds."
-    },
-    {
-      id: 5,
-      icon: <FileTextIcon size={26} />,
-      title: "Data Consistency & Zero Redundancy",
-      description: "Prevent conflicting medical records and duplicate diagnostic evaluations through synchronized centralized schema constraints."
-    },
-    {
-      id: 6,
-      icon: <NetworkIcon size={26} />,
-      title: "Multi-Hospital Interoperability Foundation",
-      description: "Architect a scalable foundation prepared for seamless multi-hospital federation, regional health network integration, and shared registries."
-    }
-  ];
+const OBJECTIVES = [
+  {
+    id: '01',
+    icon: DatabaseIcon,
+    title: 'Centralize Hospital Information',
+    description: 'Unify hospital registries, physician credentials, and appointments in one PostgreSQL repository.',
+  },
+  {
+    id: '02',
+    icon: ShieldCheckIcon,
+    title: 'Safeguard Patient Privacy',
+    description: 'Enforce Row Level Security, Google OAuth verification, and signed httpOnly session tokens.',
+  },
+  {
+    id: '03',
+    icon: StethoscopeIcon,
+    title: 'Explicit Treatment Linkage',
+    description: 'Grant doctors access to cross-hospital history and test reports through accepted appointments and specialist referrals.',
+  },
+  {
+    id: '04',
+    icon: ActivityIcon,
+    title: 'Instant Clinical Context',
+    description: 'Surface previous hospitals, diagnoses, tablets/prescriptions, and referrals in a calm chronological timeline.',
+  },
+  {
+    id: '05',
+    icon: FileTextIcon,
+    title: 'Zero Redundant Evaluations',
+    description: 'Eliminate duplicate lab tests by sharing verified diagnostic reports and consultation outcomes across clinics.',
+  },
+  {
+    id: '06',
+    icon: NetworkIcon,
+    title: 'Centralized Hospital Federation',
+    description: 'Support centralized admin onboarding, multi-hospital doctor scheduling, and token-numbered patient queues.',
+  },
+];
 
+export default function ObjectivesSection() {
   return (
-    <section id="objectives" className="section section-objectives">
+    <section id="objectives" className="section section-tinted">
       <div className="container">
         <div className="section-header text-center">
           <span className="section-eyebrow">Strategic Blueprint</span>
-          <h2 className="section-title">
-            Core Objectives of the Centralized Platform
-          </h2>
+          <h2 className="section-title">Core architectural objectives</h2>
           <p className="section-subtitle">
-            Every architectural module is engineered to resolve specific healthcare information challenges, prioritizing reliability, data integrity, and strict access governance.
+            Every layer is built to balance fast clinical decision-making with strict patient confidentiality.
           </p>
         </div>
 
         <div className="objectives-grid">
-          {objectives.map((obj) => (
-            <div key={obj.id} className="objective-card">
-              <div className="objective-card-header">
-                <div className="objective-icon-wrapper">
-                  {obj.icon}
+          {OBJECTIVES.map((obj) => {
+            const Icon = obj.icon;
+            return (
+              <div key={obj.id} className="objective-card">
+                <div className="objective-card-top">
+                  <span className="objective-icon-box">
+                    <Icon size={20} />
+                  </span>
+                  <span className="objective-num font-mono-tag">{obj.id}</span>
                 </div>
-                <span className="objective-number">0{obj.id}</span>
+                <h3>{obj.title}</h3>
+                <p>{obj.description}</p>
               </div>
-              <h3 className="objective-title">{obj.title}</h3>
-              <p className="objective-description">{obj.description}</p>
-              <div className="objective-status">
-                <CheckCircleIcon size={16} className="status-check" />
-                <span>Core Architectural Requirement</span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>
   );
 }
-

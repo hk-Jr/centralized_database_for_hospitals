@@ -3,8 +3,10 @@ import {
   completeOnboarding,
   getAuthStatus,
   getCurrentUser,
+  getDemoAccounts,
   getHospitalsDirectory,
   handleGoogleCallback,
+  loginDemoAccount,
   loginWithGoogleIdToken,
   logout,
   startGoogleOAuth,
@@ -17,6 +19,8 @@ router.get('/status', getAuthStatus);
 router.get('/google', startGoogleOAuth);
 router.get('/google/callback', handleGoogleCallback);
 router.post('/google/token', loginWithGoogleIdToken);
+router.get('/demo-accounts', getDemoAccounts);
+router.post('/demo-login', loginDemoAccount);
 router.get('/hospitals', getHospitalsDirectory);
 router.get('/me', requireAuth, getCurrentUser);
 router.post('/onboarding', requireAuth, completeOnboarding);

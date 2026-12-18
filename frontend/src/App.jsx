@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import AdminConsole from './components/admin/AdminConsole';
 import Dashboard from './components/dashboard/Dashboard';
 import LandingPage from './components/landingPage/LandingPage';
 import { fetchCurrentUser, signOutSession } from './services/authApi';
@@ -8,7 +9,7 @@ function parseInitialFlow() {
   const params = new URLSearchParams(window.location.search);
   const authParam = params.get('auth');
   const authMessage = params.get('message');
-  const wantsDashboard = window.location.pathname === '/dashboard';
+  const pathname = window.location.pathname;
 
   if (authParam === 'error') {
     return {
@@ -40,12 +41,27 @@ function parseInitialFlow() {
     };
   }
 
+  if (pathname === '/admin') {
+    return {
+      view: 'admin',
+      openModal: false,
+      notice: null,
+      hadAuthParam: false,
+    };
+  }
+
   return {
-    view: wantsDashboard ? 'dashboard' : 'landing',
+    view: pathname === '/dashboard' ? 'dashboard' : 'landing',
     openModal: false,
     notice: null,
     hadAuthParam: false,
   };
+}
+
+function getPathForView(targetView) {
+  if (targetView === 'dashboard') return '/dashboard';
+  if (targetView === 'admin') return '/admin';
+  return '/';
 }
 
 export default function App() {
@@ -56,66 +72,112 @@ export default function App() {
   const [isModalOpen, setIsModalOpen] = useState(initialFlow.openModal);
   const [authNotice, setAuthNotice] = useState(initialFlow.notice);
 
-  const navigateTo = (targetView) => {
+  const navigateTo = useCallback((targetView) => {
     setActiveView(targetView);
-    const nextPath = targetView === 'dashboard' ? '/dashboard' : '/';
+    const nextPath = getPathForView(targetView);
     if (window.location.pathname !== nextPath || window.location.search) {
       window.history.pushState({}, '', nextPath);
     }
-  };
+  }, []);
+
+  const applySyncedUser = useCallback((currentUser) => {
+    setUser(currentUser);
+
+    if (window.location.pathname === '/admin') {
+      return currentUser;
+    }
+
+    if (currentUser && !currentUser.onboardingCompleted) {
+      setActiveView('landing');
+      setIsModalOpen(true);
+      if (window.location.pathname === '/dashboard') {
+        window.history.replaceState({}, '', '/');
+      }
+    } else if (!currentUser && window.location.pathname === '/dashboard') {
+      setActiveView('landing');
+      window.history.replaceState({}, '', '/');
+    }
+
+    return currentUser;
+  }, []);
+
+  const syncSession = useCallback(
+    async ({ clearOnError = false } = {}) => {
+      try {
+        const data = await fetchCurrentUser();
+        return applySyncedUser(data.user || null);
+      } catch (err) {
+        if (clearOnError || err?.status === 401 || err?.status === 403) {
+          return applySyncedUser(null);
+        }
+        return undefined;
+      }
+    },
+    [applySyncedUser]
+  );
 
   useEffect(() => {
     let active = true;
 
     if (initialFlow.hadAuthParam) {
-      const cleanPath = initialFlow.view === 'dashboard' ? '/dashboard' : '/';
+      const cleanPath = getPathForView(initialFlow.view);
       window.history.replaceState({}, '', `${cleanPath}${window.location.hash}`);
     }
 
     fetchCurrentUser()
       .then((data) => {
         if (!active) return;
-        const currentUser = data.user || null;
-        setUser(currentUser);
-
-        if (currentUser && !currentUser.onboardingCompleted) {
-          setActiveView('landing');
-          setIsModalOpen(true);
-          if (window.location.pathname === '/dashboard') {
-            window.history.replaceState({}, '', '/');
-          }
-        } else if (!currentUser && initialFlow.view === 'dashboard') {
-          setActiveView('landing');
-          window.history.replaceState({}, '', '/');
-        }
+        applySyncedUser(data.user || null);
       })
       .catch(() => {
         if (!active) return;
-        setUser(null);
-        if (initialFlow.view === 'dashboard') {
-          setActiveView('landing');
-          window.history.replaceState({}, '', '/');
-        }
+        applySyncedUser(null);
       })
       .finally(() => {
         if (active) setAuthReady(true);
       });
 
     const handlePopState = () => {
-      const pathWantsDashboard = window.location.pathname === '/dashboard';
+      const { pathname } = window.location;
+      if (pathname === '/admin') {
+        setActiveView('admin');
+        return;
+      }
+
+      const pathWantsDashboard = pathname === '/dashboard';
       setActiveView(pathWantsDashboard ? 'dashboard' : 'landing');
+      if (pathWantsDashboard) {
+        syncSession();
+      }
+    };
+
+    const handleWindowFocus = () => {
+      if (window.location.pathname !== '/admin') {
+        syncSession();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && window.location.pathname !== '/admin') {
+        syncSession();
+      }
     };
 
     window.addEventListener('popstate', handlePopState);
+    window.addEventListener('focus', handleWindowFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       active = false;
       window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('focus', handleWindowFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [initialFlow.hadAuthParam, initialFlow.view]);
+  }, [applySyncedUser, initialFlow.hadAuthParam, initialFlow.view, syncSession]);
 
   const handleOpenAuthOrDashboard = () => {
     if (user && user.onboardingCompleted) {
       navigateTo('dashboard');
+      syncSession();
       return;
     }
     setIsModalOpen(true);
@@ -145,15 +207,20 @@ export default function App() {
     }
   };
 
-  const showDashboard = activeView === 'dashboard' && user && user.onboardingCompleted;
+  const showAdmin = activeView === 'admin';
+  const showDashboard = !showAdmin && activeView === 'dashboard' && user && user.onboardingCompleted;
 
   return (
     <div className="app-container">
-      {showDashboard ? (
+      {showAdmin ? (
+        <AdminConsole onBackToHome={() => navigateTo('landing')} />
+      ) : showDashboard ? (
         <Dashboard
+          key={`${user.id}:${user.role || 'none'}`}
           user={user}
           onBackToLanding={() => navigateTo('landing')}
           onSignOut={handleSignOut}
+          onSyncSession={syncSession}
         />
       ) : (
         <LandingPage
@@ -167,7 +234,10 @@ export default function App() {
           onClearNotice={() => setAuthNotice(null)}
           onAuthSuccess={handleAuthSuccess}
           onSignOut={handleSignOut}
-          onGoToDashboard={() => navigateTo('dashboard')}
+          onGoToDashboard={() => {
+            navigateTo('dashboard');
+            syncSession();
+          }}
         />
       )}
     </div>

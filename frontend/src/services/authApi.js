@@ -26,6 +26,17 @@ export function submitRoleOnboarding(payload) {
   });
 }
 
+export function fetchDemoAccounts() {
+  return requestJson('/api/auth/demo-accounts');
+}
+
+export function loginWithDemoAccount(email) {
+  return requestJson('/api/auth/demo-login', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
 export function signOutSession() {
   return requestJson('/api/auth/logout', {
     method: 'POST',

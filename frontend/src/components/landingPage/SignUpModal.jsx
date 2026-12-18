@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircleIcon,
+  ArrowRightIcon,
   CheckCircleIcon,
   CloseIcon,
   GoogleIcon,
-  HospitalIcon,
   LockIcon,
   LogOutIcon,
   PatientIcon,
@@ -13,36 +13,122 @@ import {
 } from '../icons/Icons';
 import {
   fetchAuthStatus,
+  fetchDemoAccounts,
   fetchHospitalsDirectory,
   getGoogleLoginUrl,
+  loginWithDemoAccount,
   submitRoleOnboarding,
 } from '../../services/authApi';
+import UserAvatar from '../icons/UserAvatar';
 
 const ROLE_OPTIONS = [
   {
     id: 'patient',
     label: 'Patient',
     badge: 'Self-Sovereign Access',
-    description: 'View your unified medical records, prescriptions, and diagnostic history.',
+    description: 'Book token-numbered appointments, view test reports, and track every hospital visit.',
     icon: PatientIcon,
   },
   {
     id: 'doctor',
     label: 'Doctor',
     badge: 'Authorized Care',
-    description: 'Access histories for assigned patients and record clinical notes.',
+    description: 'Manage multi-hospital schedules, take appointments, refer specialists, and log prescriptions.',
     icon: StethoscopeIcon,
-  },
-  {
-    id: 'hospital',
-    label: 'Hospital Admin',
-    badge: 'Facility Registry',
-    description: 'Register your medical facility, manage departments, and verify doctors.',
-    icon: HospitalIcon,
   },
 ];
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+
+const FALLBACK_SAMPLE_ACCOUNTS = [
+  {
+    id: 'sample-pat-1',
+    fullName: 'Aarav Sharma',
+    email: 'aarav.sharma@medcentral.demo',
+    role: 'patient',
+    subtitle: 'Blood Group O+',
+  },
+  {
+    id: 'sample-pat-2',
+    fullName: 'Diya Menon',
+    email: 'diya.menon@medcentral.demo',
+    role: 'patient',
+    subtitle: 'Blood Group A+',
+  },
+  {
+    id: 'sample-pat-3',
+    fullName: 'Karthik Reddy',
+    email: 'karthik.reddy@medcentral.demo',
+    role: 'patient',
+    subtitle: 'Blood Group B+',
+  },
+  {
+    id: 'sample-pat-4',
+    fullName: 'Nisha Patel',
+    email: 'nisha.patel@medcentral.demo',
+    role: 'patient',
+    subtitle: 'Blood Group AB+',
+  },
+  {
+    id: 'sample-doc-1',
+    fullName: 'Dr. Arjun Mehta',
+    email: 'dr.arjun.mehta@medcentral.demo',
+    role: 'doctor',
+    subtitle: 'Cardiology',
+  },
+  {
+    id: 'sample-doc-2',
+    fullName: 'Dr. Meera Krishnan',
+    email: 'dr.meera.krishnan@medcentral.demo',
+    role: 'doctor',
+    subtitle: 'Psychiatry',
+  },
+  {
+    id: 'sample-doc-3',
+    fullName: 'Dr. Sneha Kulkarni',
+    email: 'dr.sneha.kulkarni@medcentral.demo',
+    role: 'doctor',
+    subtitle: 'Dermatology',
+  },
+  {
+    id: 'sample-doc-4',
+    fullName: 'Dr. Siddharth Nair',
+    email: 'dr.siddharth.nair@medcentral.demo',
+    role: 'doctor',
+    subtitle: 'Orthopedics',
+  },
+];
+
+function normalizeDemoAccounts(payload) {
+  const raw = payload?.accounts;
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((item) => item?.email)
+      .map((item) => ({
+        id: item.id || item.email,
+        fullName: item.fullName || item.full_name || item.email,
+        email: item.email,
+        role: item.role === 'doctor' ? 'doctor' : 'patient',
+        subtitle: item.subtitle || item.specialization || item.bloodGroup || '',
+      }));
+  }
+
+  if (raw && typeof raw === 'object') {
+    const doctors = Array.isArray(raw.doctors) ? raw.doctors : [];
+    const patients = Array.isArray(raw.patients) ? raw.patients : [];
+    return [...doctors, ...patients]
+      .filter((item) => item?.email)
+      .map((item) => ({
+        id: item.id || item.email,
+        fullName: item.fullName || item.full_name || item.email,
+        email: item.email,
+        role: item.role === 'doctor' ? 'doctor' : 'patient',
+        subtitle: item.subtitle || item.specialization || item.bloodGroup || '',
+      }));
+  }
+
+  return [];
+}
 
 export default function SignUpModal({
   isOpen,
@@ -55,12 +141,23 @@ export default function SignUpModal({
   onGoToDashboard,
 }) {
   const [roleChoice, setRoleChoice] = useState(null);
-  const selectedRole = roleChoice || user?.role || 'patient';
+  const selectedRole = roleChoice || (user?.role === 'doctor' ? 'doctor' : 'patient');
   const [authStatus, setAuthStatus] = useState(null);
   const [statusError, setStatusError] = useState('');
   const [hospitals, setHospitals] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+
+  // Test Case / Demo Login state
+  const [demoState, setDemoState] = useState({
+    loading: false,
+    enabled: true,
+    setupPending: false,
+    accounts: [],
+  });
+  const [demoEmail, setDemoEmail] = useState('');
+  const [demoSubmitting, setDemoSubmitting] = useState(false);
+  const [demoError, setDemoError] = useState('');
 
   const [formData, setFormData] = useState({
     phone: '',
@@ -71,10 +168,6 @@ export default function SignUpModal({
     specialization: '',
     hospitalId: '',
     affiliatedHospitalName: '',
-    hospitalName: '',
-    registrationNumber: '',
-    address: '',
-    contactPhone: '',
   });
 
   useEffect(() => {
@@ -109,7 +202,25 @@ export default function SignUpModal({
         setStatusError('Backend server is unreachable on port 5000. Start the /backend server first.');
       });
 
-    if (user && !user.onboardingCompleted) {
+    if (!user) {
+      fetchDemoAccounts()
+        .then((data) => {
+          if (!active) return;
+          setDemoState({
+            loading: false,
+            enabled: data?.enabled !== false,
+            setupPending: Boolean(data?.setupPending),
+            accounts: normalizeDemoAccounts(data),
+          });
+        })
+        .catch(() => {
+          if (!active) return;
+          setDemoState((prev) => ({
+            ...prev,
+            loading: false,
+          }));
+        });
+    } else if (!user.onboardingCompleted) {
       fetchHospitalsDirectory()
         .then((data) => {
           if (active && Array.isArray(data?.hospitals)) {
@@ -124,6 +235,16 @@ export default function SignUpModal({
     };
   }, [isOpen, user]);
 
+  const allDemoAccounts = useMemo(
+    () => (demoState.accounts.length > 0 ? demoState.accounts : FALLBACK_SAMPLE_ACCOUNTS),
+    [demoState.accounts]
+  );
+
+  const roleDemoSamples = useMemo(
+    () => allDemoAccounts.filter((acc) => acc.role === selectedRole).slice(0, 4),
+    [allDemoAccounts, selectedRole]
+  );
+
   if (!isOpen) return null;
 
   const handleFieldChange = (field) => (e) => {
@@ -133,6 +254,28 @@ export default function SignUpModal({
   const handleGoogleSignIn = () => {
     if (onClearNotice) onClearNotice();
     window.location.assign(getGoogleLoginUrl(selectedRole));
+  };
+
+  const handleDemoSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = demoEmail.trim();
+    if (!trimmed) {
+      setDemoError('Please enter or select a seeded @medcentral.demo email.');
+      return;
+    }
+
+    if (onClearNotice) onClearNotice();
+    setDemoError('');
+    setDemoSubmitting(true);
+
+    try {
+      const data = await loginWithDemoAccount(trimmed);
+      onAuthSuccess(data.user);
+    } catch (err) {
+      setDemoError(err.message || 'Unable to sign in with that test account.');
+    } finally {
+      setDemoSubmitting(false);
+    }
   };
 
   const handleOnboardingSubmit = async (e) => {
@@ -190,7 +333,7 @@ export default function SignUpModal({
           </div>
         )}
 
-        {/* STATE 1: Signed Out -> Google Sign-In */}
+        {/* STATE 1: Signed Out -> Google Sign-In + Test Case Demo Login */}
         {!user && (
           <>
             <h3 id="modal-title" className="modal-title">
@@ -200,7 +343,12 @@ export default function SignUpModal({
               Choose your role to personalize onboarding, then authenticate securely with your Google account.
             </p>
 
-            <div className="role-selector-grid" role="radiogroup" aria-label="Select platform role">
+            <div
+              className="role-selector-grid"
+              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}
+              role="radiogroup"
+              aria-label="Select platform role"
+            >
               {ROLE_OPTIONS.map((roleOption) => {
                 const IconComponent = roleOption.icon;
                 const isSelected = selectedRole === roleOption.id;
@@ -211,7 +359,11 @@ export default function SignUpModal({
                     role="radio"
                     aria-checked={isSelected}
                     className={`role-option-card ${isSelected ? 'role-option-selected' : ''}`}
-                    onClick={() => setRoleChoice(roleOption.id)}
+                    onClick={() => {
+                      setRoleChoice(roleOption.id);
+                      setFormError('');
+                      setDemoError('');
+                    }}
                   >
                     <div className="role-option-icon">
                       <IconComponent size={20} />
@@ -238,6 +390,132 @@ export default function SignUpModal({
               <GoogleIcon size={20} />
               <span>Continue with Google</span>
             </button>
+
+            {/* Test Case Access (Not Real Auth) */}
+            {demoState.enabled && (
+              <section className="demo-auth-card" aria-label="Test Case Access">
+                <div className="demo-auth-header">
+                  <span className="demo-auth-badge font-mono-tag">
+                    Test Case Mode · Seeded Demo Login (Not Real Google Auth)
+                  </span>
+                </div>
+                <strong className="demo-auth-title">Test Case Access (Not Real Auth)</strong>
+                <p className="demo-auth-helper">
+                  Enter a seeded <code>@medcentral.demo</code> Patient or Doctor email (or pick a quick sample below) to enter the dashboard directly.
+                </p>
+
+                {demoState.setupPending && (
+                  <div className="auth-status-row status-warn" style={{ marginBottom: '0.6rem' }}>
+                    <AlertCircleIcon size={15} />
+                    <span>
+                      Run <code>backend/supabase/seed_centralized_demo.sql</code> in Supabase before testing demo login.
+                    </span>
+                  </div>
+                )}
+
+                <form className="demo-auth-form" onSubmit={handleDemoSubmit}>
+                  <div className="demo-auth-input-row">
+                    <input
+                      type="email"
+                      list="medcentral-demo-accounts"
+                      aria-label="Test case seeded email"
+                      placeholder={
+                        selectedRole === 'doctor'
+                          ? 'dr.arjun.mehta@medcentral.demo'
+                          : 'aarav.sharma@medcentral.demo'
+                      }
+                      value={demoEmail}
+                      onChange={(e) => {
+                        setDemoEmail(e.target.value);
+                        if (demoError) setDemoError('');
+                      }}
+                      disabled={demoSubmitting}
+                    />
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-sm demo-auth-submit"
+                      disabled={demoSubmitting || Boolean(statusError)}
+                    >
+                      <span>{demoSubmitting ? 'Signing In...' : 'Enter Test Dashboard'}</span>
+                      <ArrowRightIcon size={15} />
+                    </button>
+                  </div>
+
+                  <datalist id="medcentral-demo-accounts">
+                    {allDemoAccounts.map((acc) => (
+                      <option key={acc.email} value={acc.email}>
+                        {`${acc.fullName} (${acc.role}${acc.subtitle ? ` · ${acc.subtitle}` : ''})`}
+                      </option>
+                    ))}
+                  </datalist>
+                </form>
+
+                {roleDemoSamples.length > 0 && (
+                  <div className="demo-auth-samples">
+                    <span className="demo-samples-label font-mono-tag">
+                      Quick {selectedRole === 'doctor' ? 'Doctor' : 'Patient'} Samples:
+                    </span>
+                    <div className="demo-samples-pills">
+                      {roleDemoSamples.map((acc) => {
+                        const isPicked = demoEmail.trim().toLowerCase() === acc.email.toLowerCase();
+                        return (
+                          <button
+                            key={acc.email}
+                            type="button"
+                            className={`demo-sample-pill ${isPicked ? 'is-selected' : ''}`}
+                            onClick={() => {
+                              setDemoEmail(acc.email);
+                              if (demoError) setDemoError('');
+                            }}
+                            title={acc.email}
+                          >
+                            <strong>{acc.fullName}</strong>
+                            {acc.subtitle && <span>({acc.subtitle})</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {allDemoAccounts.length > 4 && (
+                  <label className="demo-auth-dropdown-wrap">
+                    <span>Or pick any seeded test account ({allDemoAccounts.length} available)</span>
+                    <select
+                      className="demo-auth-select"
+                      value={
+                        allDemoAccounts.some(
+                          (acc) => acc.email.toLowerCase() === demoEmail.trim().toLowerCase()
+                        )
+                          ? demoEmail.trim().toLowerCase()
+                          : ''
+                      }
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setDemoEmail(e.target.value);
+                          if (demoError) setDemoError('');
+                        }
+                      }}
+                    >
+                      <option value="">Select a seeded Patient or Doctor...</option>
+                      {allDemoAccounts.map((acc) => (
+                        <option key={acc.email} value={acc.email}>
+                          [{acc.role === 'doctor' ? 'Doctor' : 'Patient'}] {acc.fullName}
+                          {acc.subtitle ? ` (${acc.subtitle})` : ''} — {acc.email}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                {demoError && (
+                  <div className="auth-alert auth-alert-error" style={{ marginTop: '0.65rem', marginBottom: 0 }}>
+                    <AlertCircleIcon size={16} />
+                    <span>{demoError}</span>
+                  </div>
+                )}
+              </section>
+            )}
 
             <div className="auth-status-panel">
               {statusError ? (
@@ -281,13 +559,13 @@ export default function SignUpModal({
             </h3>
 
             <div className="auth-user-banner">
-              {user.avatarUrl ? (
-                <img src={user.avatarUrl} alt={user.fullName} className="auth-avatar" />
-              ) : (
-                <div className="auth-avatar-fallback">
-                  {(user.fullName || user.email || 'U').charAt(0).toUpperCase()}
-                </div>
-              )}
+              <UserAvatar
+                src={user.avatarUrl}
+                name={user.fullName}
+                email={user.email}
+                imgClassName="auth-avatar"
+                fallbackClassName="auth-avatar-fallback"
+              />
               <div>
                 <strong>{user.fullName}</strong>
                 <span>{user.email}</span>
@@ -295,7 +573,12 @@ export default function SignUpModal({
             </div>
 
             <form className="onboarding-form" onSubmit={handleOnboardingSubmit}>
-              <div className="role-selector-grid" role="radiogroup" aria-label="Confirm role">
+              <div
+                className="role-selector-grid"
+                style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}
+                role="radiogroup"
+                aria-label="Confirm role"
+              >
                 {ROLE_OPTIONS.map((roleOption) => {
                   const IconComponent = roleOption.icon;
                   const isSelected = selectedRole === roleOption.id;
@@ -306,7 +589,10 @@ export default function SignUpModal({
                       role="radio"
                       aria-checked={isSelected}
                       className={`role-option-card ${isSelected ? 'role-option-selected' : ''}`}
-                      onClick={() => setRoleChoice(roleOption.id)}
+                      onClick={() => {
+                        setRoleChoice(roleOption.id);
+                        setFormError('');
+                      }}
                     >
                       <div className="role-option-icon">
                         <IconComponent size={20} />
@@ -409,49 +695,6 @@ export default function SignUpModal({
                 </div>
               )}
 
-              {selectedRole === 'hospital' && (
-                <div className="form-grid">
-                  <label className="form-field form-field-full">
-                    <span>Hospital / Institution Name *</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. City General Medical Center"
-                      value={formData.hospitalName}
-                      onChange={handleFieldChange('hospitalName')}
-                    />
-                  </label>
-                  <label className="form-field">
-                    <span>Registration Number *</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. REG-HOSP-1042"
-                      value={formData.registrationNumber}
-                      onChange={handleFieldChange('registrationNumber')}
-                    />
-                  </label>
-                  <label className="form-field">
-                    <span>Contact Phone</span>
-                    <input
-                      type="tel"
-                      placeholder="+91 44 2234 5678"
-                      value={formData.contactPhone}
-                      onChange={handleFieldChange('contactPhone')}
-                    />
-                  </label>
-                  <label className="form-field form-field-full">
-                    <span>Facility Address</span>
-                    <input
-                      type="text"
-                      placeholder="Street, City, State"
-                      value={formData.address}
-                      onChange={handleFieldChange('address')}
-                    />
-                  </label>
-                </div>
-              )}
-
               {formError && (
                 <div className="auth-alert auth-alert-error">
                   <AlertCircleIcon size={16} />
@@ -485,13 +728,13 @@ export default function SignUpModal({
             </h3>
 
             <div className="auth-user-banner">
-              {user.avatarUrl ? (
-                <img src={user.avatarUrl} alt={user.fullName} className="auth-avatar" />
-              ) : (
-                <div className="auth-avatar-fallback">
-                  {(user.fullName || user.email || 'U').charAt(0).toUpperCase()}
-                </div>
-              )}
+              <UserAvatar
+                src={user.avatarUrl}
+                name={user.fullName}
+                email={user.email}
+                imgClassName="auth-avatar"
+                fallbackClassName="auth-avatar-fallback"
+              />
               <div>
                 <strong>{user.fullName}</strong>
                 <span>{user.email}</span>
@@ -517,18 +760,6 @@ export default function SignUpModal({
                   <div className="session-detail-row">
                     <span>Specialization</span>
                     <strong>{user.profile.specialization}</strong>
-                  </div>
-                </>
-              )}
-              {user.role === 'hospital' && user.profile && (
-                <>
-                  <div className="session-detail-row">
-                    <span>Hospital Name</span>
-                    <strong>{user.profile.hospital_name}</strong>
-                  </div>
-                  <div className="session-detail-row">
-                    <span>Registration ID</span>
-                    <strong>{user.profile.registration_number}</strong>
                   </div>
                 </>
               )}
