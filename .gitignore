@@ -12,8 +12,16 @@ pnpm-debug.log*
 
 # Environment variables
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
+
+# Office temporary lock files
+~$*
+
+# Generated test output
+/test/results/
 
 # Python
 __pycache__/
